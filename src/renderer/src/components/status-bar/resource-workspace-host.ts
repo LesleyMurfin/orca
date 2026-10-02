@@ -26,7 +26,10 @@ export function resolveResourceWorkspaceHost(
   const host = folder ? parseExecutionHostId(folder.hostId ?? 'local') : null
   return {
     // Folder siblings may execute on different hosts within the same project group.
-    isRemote: host ? host.kind === 'ssh' : ctx.repoConnectionIdById.get(repoId) != null,
+    isRemote: host
+      ? host.kind === 'ssh' || host.kind === 'runtime'
+      : ctx.repoConnectionIdById.get(repoId) != null ||
+        ctx.repoRuntimeScopedById.get(repoId) === true,
     isRuntimeScoped: host ? host.kind === 'runtime' : ctx.repoRuntimeScopedById.get(repoId) === true
   }
 }

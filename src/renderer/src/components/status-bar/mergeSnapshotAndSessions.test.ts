@@ -396,17 +396,7 @@ describe('mergeSnapshotAndSessions', () => {
     expect(remote.worktrees[0].isRemote).toBe(true)
   })
 
-  it('excludes runtime-scoped rows while preserving SSH and unattributed sessions', () => {
-    const runtimeWt: WorktreeMemory = {
-      worktreeId: 'runtime-repo::/runtime/Wt',
-      worktreeName: 'Wt',
-      repoId: 'runtime-repo',
-      repoName: 'RUNTIME',
-      cpu: 5,
-      memory: 500_000_000,
-      history: [],
-      sessions: [{ sessionId: 'runtime-pty', paneKey: null, pid: 2, cpu: 5, memory: 500_000_000 }]
-    }
+  it('excludes runtime-scoped daemon sessions while preserving SSH and unattributed sessions', () => {
     const sessions: DaemonSession[] = [
       {
         id: 'runtime-repo::/runtime/Wt@@future-runtime',
@@ -438,7 +428,7 @@ describe('mergeSnapshotAndSessions', () => {
       ])
     })
 
-    const out = mergeSnapshotAndSessions(makeSnapshot([runtimeWt]), sessions, ctx)
+    const out = mergeSnapshotAndSessions(makeSnapshot([]), sessions, ctx)
 
     expect(out.map((repo) => repo.repoId)).toEqual(['ssh-repo', UNATTRIBUTED_REPO_ID])
     expect(out.find((repo) => repo.repoId === 'runtime-repo')).toBeUndefined()
@@ -460,6 +450,33 @@ describe('mergeSnapshotAndSessions', () => {
     expect(orphan.worktrees[0].sessions[0]).toMatchObject({
       sessionId: 'opaque-local-orphan',
       bound: false
+    })
+  })
+  it('includes runtime-scoped worktrees when present in the snapshot with remote sessions', () => {
+    const runtimeWt: WorktreeMemory = {
+      worktreeId: 'runtime-repo::/runtime/Wt',
+      worktreeName: 'Wt',
+      repoId: 'runtime-repo',
+      repoName: 'RUNTIME',
+      cpu: 5,
+      memory: 500_000_000,
+      history: [],
+      sessions: [{ sessionId: 'runtime-pty', paneKey: null, pid: 2, cpu: 5, memory: 500_000_000 }]
+    }
+    const ctx = baseCtx({
+      repoConnectionIdById: new Map([['runtime-repo', null]]),
+      repoRuntimeScopedById: new Map([['runtime-repo', true]])
+    })
+
+    const out = mergeSnapshotAndSessions(makeSnapshot([runtimeWt]), [], ctx)
+    const runtimeRepo = out.find((repo) => repo.repoId === 'runtime-repo')
+    expect(runtimeRepo).toBeDefined()
+    expect(runtimeRepo?.hasRemoteChildren).toBe(true)
+    expect(runtimeRepo?.worktrees[0]).toMatchObject({
+      worktreeId: 'runtime-repo::/runtime/Wt',
+      isRemote: true,
+      cpu: 5,
+      memory: 500_000_000
     })
   })
 

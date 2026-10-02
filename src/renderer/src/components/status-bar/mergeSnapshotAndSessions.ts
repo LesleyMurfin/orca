@@ -196,12 +196,7 @@ export function mergeSnapshotAndSessions(
       const worktree = resolveResourceFolderWorkspace(ctx, wt.worktreeId)
       const repoId = worktree?.repoId ?? wt.repoId
       const repoName = (worktree && ctx.repoDisplayNameById.get(repoId)) || wt.repoName
-      const { isRemote, isRuntimeScoped } = resolveResourceWorkspaceHost(ctx, wt.worktreeId, repoId)
-      // Why: local snapshot data must never render under a runtime-hosted repo
-      // row; belt-and-braces with the matching session-ingest guard below.
-      if (isRuntimeScoped) {
-        continue
-      }
+      const { isRemote } = resolveResourceWorkspaceHost(ctx, wt.worktreeId, repoId)
       const repo = ensureRepo(repoId, repoName)
       const sessions: UnifiedSessionRow[] = wt.sessions.map((s) => {
         seenSessionIds.add(s.sessionId)
