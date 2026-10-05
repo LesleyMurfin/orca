@@ -11,6 +11,7 @@ const scheduleSplitScrollRestore = vi.hoisted(() => vi.fn())
 const updateMultiPaneState = vi.hoisted(() => vi.fn())
 const applyPaneOpacity = vi.hoisted(() => vi.fn())
 const applyDividerStyles = vi.hoisted(() => vi.fn())
+const focusPanePreservingOverlays = vi.hoisted(() => vi.fn())
 
 vi.mock('./pane-tree-ops', () => ({
   captureScrollState,
@@ -42,6 +43,9 @@ vi.mock('./pane-drag-reorder', () => ({
 vi.mock('./pane-divider', () => ({
   applyDividerStyles,
   applyPaneOpacity
+}))
+vi.mock('./pane-overlay-focus', () => ({
+  focusPanePreservingOverlays
 }))
 
 import { splitManagedPane } from './pane-split-close'
@@ -232,5 +236,92 @@ describe('splitManagedPane', () => {
       expect.any(Function),
       expect.any(Function)
     )
+  })
+
+  it('schedules deferred focus via requestPaneReparentFrame preserving overlays after DOM settle', () => {
+    const existingPane = createPane(1, null)
+    const newPane = createPane(2, null)
+    const panes = new Map<number, ManagedPaneInternal>([[existingPane.id, existingPane]])
+    const root = new MockElement(['root'])
+    const existingContainer = existingPane.container as unknown as MockElement
+    existingContainer.parentElement = root
+    let reparentCallback: FrameRequestCallback | undefined
+    const requestPaneReparentFrame = vi.fn((cb: FrameRequestCallback) => {
+      reparentCallback = cb
+    })
+
+    const result = splitManagedPane({
+      paneId: existingPane.id,
+      direction: 'vertical',
+      opts: {},
+      panes,
+      root: root as unknown as HTMLElement,
+      styleOptions: {},
+      managerOptions: { linkOpenHint: () => '' },
+      createPaneInternal: () => {
+        panes.set(newPane.id, newPane)
+        return newPane
+      },
+      createDivider: () => new MockElement(['pane-divider']) as unknown as HTMLElement,
+      publishPaneCreated: vi.fn(),
+      getDragCallbacks: () => ({}) as never,
+      setActivePaneId: vi.fn(),
+      requestPaneReparentFrame,
+      isDestroyed: () => false
+    })
+
+    // Verify immediate focus on terminal
+    expect(newPane.terminal.focus).toHaveBeenCalledOnce()
+    expect(result?.id).toBe(newPane.id)
+
+    // Verify requestPaneReparentFrame was called
+    expect(requestPaneReparentFrame).toHaveBeenCalledOnce()
+    expect(reparentCallback).toBeDefined()
+
+    // Execute the reparent callback and verify deferred focus
+    reparentCallback!(0)
+    expect(focusPanePreservingOverlays).toHaveBeenCalledWith(newPane)
+  })
+
+  it('does not focus pane if isDestroyed when reparent callback executes', () => {
+    const existingPane = createPane(1, null)
+    const newPane = createPane(2, null)
+    const panes = new Map<number, ManagedPaneInternal>([[existingPane.id, existingPane]])
+    const root = new MockElement(['root'])
+    const existingContainer = existingPane.container as unknown as MockElement
+    existingContainer.parentElement = root
+    let reparentCallback: FrameRequestCallback | undefined
+    const requestPaneReparentFrame = vi.fn((cb: FrameRequestCallback) => {
+      reparentCallback = cb
+    })
+    let destroyed = false
+
+    splitManagedPane({
+      paneId: existingPane.id,
+      direction: 'vertical',
+      opts: {},
+      panes,
+      root: root as unknown as HTMLElement,
+      styleOptions: {},
+      managerOptions: { linkOpenHint: () => '' },
+      createPaneInternal: () => {
+        panes.set(newPane.id, newPane)
+        return newPane
+      },
+      createDivider: () => new MockElement(['pane-divider']) as unknown as HTMLElement,
+      publishPaneCreated: vi.fn(),
+      getDragCallbacks: () => ({}) as never,
+      setActivePaneId: vi.fn(),
+      requestPaneReparentFrame,
+      isDestroyed: () => destroyed
+    })
+
+    // Verify immediate focus was called
+    expect(newPane.terminal.focus).toHaveBeenCalledOnce()
+    // Flip destroyed to true before executing the reparent callback
+    destroyed = true
+    reparentCallback!(0)
+    // Verify deferred focus is NOT called when isDestroyed
+    expect(focusPanePreservingOverlays).not.toHaveBeenCalled()
   })
 })

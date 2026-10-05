@@ -22,6 +22,7 @@ import { clearPendingSplitScrollRestore, scheduleSplitScrollRestore } from './pa
 import { reattachWebglIfNeeded } from './pane-webgl-reattach'
 import { toPublicPane } from './pane-public-view'
 import { releaseTerminalScrollIntentKey } from './terminal-scroll-intent-key-store'
+import { focusPanePreservingOverlays } from './pane-overlay-focus'
 
 type MovedPaneSplitState = {
   pane: ManagedPaneInternal
@@ -47,6 +48,7 @@ type SplitManagedPaneArgs = {
   getDragCallbacks: () => DragReorderCallbacks
   setActivePaneId: (paneId: number | null) => void
   isDestroyed: () => boolean
+  requestPaneReparentFrame?: (callback: FrameRequestCallback) => void
 }
 
 export function splitManagedPane(args: SplitManagedPaneArgs): ManagedPane | null {
@@ -148,6 +150,16 @@ function openSplitPane(
   applyPaneOpacity(args.panes.values(), newPane.id, args.styleOptions)
   applyDividerStyles(args.root, args.styleOptions)
   newPane.terminal.focus()
+  const requestFrame =
+    args.requestPaneReparentFrame ??
+    (typeof requestAnimationFrame === 'function'
+      ? requestAnimationFrame
+      : (cb: FrameRequestCallback) => setTimeout(cb, 0))
+  requestFrame(() => {
+    if (!args.isDestroyed()) {
+      focusPanePreservingOverlays(newPane)
+    }
+  })
   updateMultiPaneState(args.getDragCallbacks())
   // Why: forward one-shot spawn/adoption hints so the new pane inherits the
   // source cwd for local splits or attaches a runtime-spawned PTY for web splits.

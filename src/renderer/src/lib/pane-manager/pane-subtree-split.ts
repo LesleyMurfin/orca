@@ -34,6 +34,7 @@ type SplitPaneAroundLeafIdsArgs = {
   getDragCallbacks: () => DragReorderCallbacks
   setActivePaneId: (paneId: number | null) => void
   isDestroyed: () => boolean
+  requestPaneReparentFrame?: (callback: FrameRequestCallback) => void
 }
 
 export function splitPaneAroundMountedSubtree(
@@ -61,7 +62,8 @@ export function splitPaneAroundMountedSubtree(
     publishPaneCreated: args.publishPaneCreated,
     getDragCallbacks: args.getDragCallbacks,
     setActivePaneId: args.setActivePaneId,
-    isDestroyed: args.isDestroyed
+    isDestroyed: args.isDestroyed,
+    requestPaneReparentFrame: args.requestPaneReparentFrame
   })
   if (!createdPane || args.opts?.placement !== 'before') {
     return createdPane

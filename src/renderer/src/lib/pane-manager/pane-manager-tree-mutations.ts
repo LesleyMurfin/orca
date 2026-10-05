@@ -30,7 +30,8 @@ export function splitPaneOnManager(
     setActivePaneId: (id) => {
       host.setActivePaneId(id)
     },
-    isDestroyed: () => host.isDestroyed()
+    isDestroyed: () => host.isDestroyed(),
+    requestPaneReparentFrame: (cb) => host.requestPaneReparentFrame(cb)
   })
 }
 
@@ -58,7 +59,8 @@ export function splitPaneAroundLeafIdsOnManager(
     setActivePaneId: (id) => {
       host.setActivePaneId(id)
     },
-    isDestroyed: () => host.isDestroyed()
+    isDestroyed: () => host.isDestroyed(),
+    requestPaneReparentFrame: (cb) => host.requestPaneReparentFrame(cb)
   })
 }
 
