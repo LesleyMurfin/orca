@@ -152,6 +152,11 @@ Orca bundles version-matched skills for agents operating inside or with Orca. Th
 | SRE triage: internal trace logs, daemon/PTY desync, dead multiplex sockets | **orca-diagnostics** | Routine worktree creation or application commands |
 
 When adding or modifying skills:
-1. Register canonical names in CANONICAL_GUIDE_NAMES within config/scripts/generate-bundled-skill-guides.mjs.
-2. Generate bundled stubs: node config/scripts/generate-bundled-skill-guides.mjs.
-3. Verify skill runtime and CLI parity: pnpm verify:bundled-skill-guides.
+1. Register canonical names in `CANONICAL_GUIDE_NAMES` within `config/scripts/generate-bundled-skill-guides.mjs`.
+2. Generate projections and manifests:
+   - `node config/scripts/generate-bundled-skill-guides.mjs --write`
+   - `node config/scripts/generate-skill-bundle-manifest.mjs --write`
+3. Verify skill runtime and CLI parity:
+   - `node config/scripts/generate-bundled-skill-guides.mjs --check`
+   - `node config/scripts/generate-skill-bundle-manifest.mjs --check`
+   - `npx vitest run config/scripts/generate-bundled-skill-guides.test.mjs`
