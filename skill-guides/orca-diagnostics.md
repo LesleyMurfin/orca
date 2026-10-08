@@ -266,3 +266,4 @@ publish goes through **Help → Send Feedback** instead of a public tracker.
 | Electron UI wedged or renderer unresponsive | Connect via CDP port 9222 and inspect targets | `references/cdp-troubleshooting.md` |
 | App freeze, slow reconnect, or unknown error | Run 4-step SRE triage sequence and telemetry map | `references/sre-playbook.md` |
 | Ghost tabs flicker or reopen in loop | Clear openFilesByWorktree in orca-data.json | `references/telemetry-and-settings.md` |
+| Embedded browser, worktree lock/PTY desync, or mobile pairing fail | Triage webview CDP, stale git index lock, and mobile network route | `references/worktree-browser-mobile.md` |

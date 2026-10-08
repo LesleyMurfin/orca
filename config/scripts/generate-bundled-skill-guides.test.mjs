@@ -30,7 +30,8 @@ const GUIDE_REFERENCES = {
     'sre-playbook.md',
     'ssh-multiplex.md',
     'telemetry-and-settings.md',
-    'trace-analysis.md'
+    'trace-analysis.md',
+    'worktree-browser-mobile.md'
   ],
   orchestration: [
     'coordinator-loop.md',
