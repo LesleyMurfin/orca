@@ -32,18 +32,8 @@ Orca can be deployed and supervised in several different ways. Before executing 
 
 Answer the questions they ask, run the checks that settle their configuration, and name the one next step — do not hand back an uncontextualized reading list. When a claim comes from a command, show the command. When it comes from the product docs, link the page (https://www.onorca.dev/docs/remote-servers). When you do not know, say so and point at `## Where to send someone for help` rather than guessing.
 
-Three documents ship beside this guide. At a gate below, run
-`ORCA skills get orca-server --reference references/<file>.md` and read only that document;
-`--references` lists the names. If the CLI rejects `--reference`, run
-`ORCA skills get orca-server --full` once and read only the named section. If `--full` is
-rejected too, the CLI predates bundled references: use `ORCA <command> --help`, keep the rules
-here, and do not guess.
+The full documentation for setting up, supervising, and troubleshooting a remote server is in the main product documentation. Read `docs/site/content/docs/remote-servers.mdx` for the complete guide, including the systemd unit, daemon scope setup, and the 5-command triage sequence.
 
-| Gate                                                                          | Reference                           |
-| ----------------------------------------------------------------------------- | ----------------------------------- |
-| Writing, hardening, or diagnosing the systemd unit that supervises the server | `references/systemd-supervision.md` |
-| Terminals dying on restart, or a long job that must survive one               | `references/daemon-scope.md`        |
-| Headless server down, crash loops, port collision, or 4-bucket triage         | `references/server-triage.md`       |
 
 ## Install Orca on the host
 
@@ -142,8 +132,7 @@ Why those settings:
   graceful stop deliberately does **not** take the terminal daemon down with it: the daemon keeps
   the PTYs so a restarted runtime can adopt them. `control-group` would signal the daemon and every
   agent in the unit's cgroup at once and lose that work; with `mixed`, anything still in the cgroup
-  when the main process exits is swept, which is why the daemon must live in its own scope (see
-  `references/daemon-scope.md`).
+  when the main process exits is swept, which is why the daemon must live in its own scope (see `docs/site/content/docs/remote-servers.mdx`).
 - `RestartPreventExitStatus=3 78` — two statuses a restart cannot repair. `78` is orcad's
   configuration-fault status (`ORCAD_EXIT_CONFIGURATION`): a data root held by another orcad, a
   malformed `--bind` address, an unusable bundled runtime, or an unreadable profile store. `3`
@@ -153,9 +142,7 @@ this userData profile`. A port already in use is **neither**: the listener fails
   error and exits `1`, which `Restart=on-failure` retries every `RestartSec` forever, so fix
   `--port` rather than the unit when the journal shows `EADDRINUSE`.
 
-Load `references/systemd-supervision.md` before writing or repairing the unit: it carries the
-full template, the start-limit backstop, the Xvfb package headless browser panes need, and how
-to read a failed start.
+Consult `docs/site/content/docs/remote-servers.mdx` before writing or repairing the unit for the complete systemd setup.
 
 Replace `1001` with `id -u orca`. Then:
 
@@ -207,8 +194,7 @@ systemd-run --user --scope --unit=orca-build-1 -- tmux -L orca-build-1 new-sessi
 tmux -L orca-build-1 attach -t build
 ```
 
-Load `references/daemon-scope.md` when terminals die on restart, before an update with live
-PTYs, or to verify the daemon actually landed in its own scope.
+Consult `docs/site/content/docs/remote-servers.mdx` when terminals die on restart, before an update with live PTYs, or to verify the daemon actually landed in its own scope.
 
 ## Credentials, accounts, and skills on the server
 
@@ -279,7 +265,7 @@ public internet.
 - **Agent CLI not found on the server.** Install and authenticate it as the service user, then
   confirm with `ORCA account list --json`.
 - **Terminals vanished after a restart.** The daemon fell back to a direct fork inside the
-  service cgroup. Check lingering and `XDG_RUNTIME_DIR`, then `references/daemon-scope.md`.
+  service cgroup. Check lingering and `XDG_RUNTIME_DIR`, then `docs/site/content/docs/remote-servers.mdx`.
 - **A command reports that Orca is not running.** On a server host, check the unit rather than
   starting a second runtime by hand.
 
