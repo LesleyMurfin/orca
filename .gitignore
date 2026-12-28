@@ -166,3 +166,14 @@ ci-shards/
 /.build/windows-native-benchmark/
 
 .local/static-analysis-research/
+
+# ACO-KIT-BEGIN
+# Track .aco/README.md; never commit the SQLite index or sync logs.
+.aco/graph.db
+.aco/graph.db-*
+.aco/graph.db-wal
+.aco/graph.db-shm
+.aco/graph.json
+.aco/manifest.json
+.aco/sync.log
+# ACO-KIT-END
