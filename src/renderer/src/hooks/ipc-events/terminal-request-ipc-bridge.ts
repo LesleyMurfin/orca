@@ -2,7 +2,10 @@ import { requestBackgroundTerminalWorktreeMount } from '@/components/terminal/ba
 import { getConnectionIdFromState } from '@/lib/connection-context'
 import { initialAgentTabViewModeProps } from '@/lib/native-chat-initial-view-mode'
 import { isNativeChatTranscriptLocalReadable } from '@/lib/native-chat-transcript-readability'
-import { resolveTerminalWorktreeRoute } from '@/lib/terminal-worktree-route'
+import {
+  hasPendingTerminalWorktreeOwner,
+  resolveTerminalWorktreeRoute
+} from '@/lib/terminal-worktree-route'
 import { insertUnifiedTabAfterAnchor } from '@/lib/unified-tab-anchor-insertion'
 import { translate } from '@/i18n/i18n'
 import { useAppStore } from '../../store'
@@ -12,11 +15,38 @@ import {
   resolveTerminalPresentation
 } from './terminal-command-state'
 
+const PENDING_TERMINAL_OWNER_HYDRATION_TIMEOUT_MS = 7_500
+
+function waitForTerminalOwnerHydration(worktreeId: string): Promise<void> {
+  return new Promise<void>((resolve) => {
+    let unsubscribe: (() => void) | undefined
+    let settled = false
+    const finish = (): void => {
+      if (settled) {
+        return
+      }
+      settled = true
+      clearTimeout(timer)
+      unsubscribe?.()
+      resolve()
+    }
+    const timer = setTimeout(finish, PENDING_TERMINAL_OWNER_HYDRATION_TIMEOUT_MS)
+    unsubscribe = useAppStore.subscribe(() => {
+      if (!hasPendingTerminalWorktreeOwner(useAppStore.getState(), worktreeId)) {
+        finish()
+      }
+    })
+    if (!hasPendingTerminalWorktreeOwner(useAppStore.getState(), worktreeId)) {
+      finish()
+    }
+  })
+}
+
 export function registerTerminalRequestIpcBridge(unsubs: (() => void)[]): void {
   unsubs.push(
-    window.api.ui.onRequestTerminalCreate((data) => {
+    window.api.ui.onRequestTerminalCreate(async (data) => {
       try {
-        const store = useAppStore.getState()
+        let store = useAppStore.getState()
         const worktreeId = data.worktreeId ?? store.activeWorktreeId
         if (!worktreeId) {
           window.api.ui.replyTerminalCreate({
@@ -25,7 +55,12 @@ export function registerTerminalRequestIpcBridge(unsubs: (() => void)[]): void {
           })
           return
         }
-        const worktreeRoute = resolveTerminalWorktreeRoute(store, worktreeId)
+        let worktreeRoute = resolveTerminalWorktreeRoute(store, worktreeId)
+        if (!worktreeRoute && hasPendingTerminalWorktreeOwner(store, worktreeId)) {
+          await waitForTerminalOwnerHydration(worktreeId)
+          store = useAppStore.getState()
+          worktreeRoute = resolveTerminalWorktreeRoute(store, worktreeId)
+        }
         if (!worktreeRoute) {
           window.api.ui.replyTerminalCreate({
             requestId: data.requestId,

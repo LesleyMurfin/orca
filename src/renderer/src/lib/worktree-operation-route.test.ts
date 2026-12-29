@@ -1,17 +1,51 @@
 import { describe, expect, it } from 'vitest'
-import type { Worktree } from '../../../shared/worktree/types'
-import { resolveWorktreeOperationRouteResult } from './worktree-operation-route'
+import type { RemoteRuntimeSharedConnectionDiagnostics } from '../../../shared/remote-runtime-shared-control-types'
+import type { RuntimeStatus } from '../../../shared/runtime-types'
+import {
+  hasPendingWorktreeOperationCatalog,
+  resolveWorktreeOperationRouteResult,
+  type WorktreeOperationOwnerRecord
+} from './worktree-operation-route'
 
 const WORKTREE_ID = 'repo-1::/srv/worktree'
 
-function worktree(hostId: Worktree['hostId'], runtimeOwnerEnvironmentId?: string): Worktree {
+function worktree(
+  hostId: WorktreeOperationOwnerRecord['hostId'],
+  runtimeOwnerEnvironmentId?: string
+): WorktreeOperationOwnerRecord {
   return {
     id: WORKTREE_ID,
     repoId: 'repo-1',
-    path: '/srv/worktree',
     hostId,
     runtimeOwnerEnvironmentId
-  } as Worktree
+  }
+}
+
+function makeRuntimeStatus(overrides: Partial<RuntimeStatus> = {}): RuntimeStatus {
+  return {
+    runtimeId: 'rt-1',
+    rendererGraphEpoch: 1,
+    graphStatus: 'ready',
+    authoritativeWindowId: null,
+    liveTabCount: 0,
+    liveLeafCount: 0,
+    ...overrides
+  }
+}
+
+function makeRemoteControl(
+  overrides: Partial<RemoteRuntimeSharedConnectionDiagnostics> = {}
+): RemoteRuntimeSharedConnectionDiagnostics {
+  return {
+    state: 'ready',
+    pendingRequestCount: 0,
+    subscriptionCount: 0,
+    reconnectAttempt: 0,
+    lastConnectedAt: null,
+    lastClose: null,
+    lastError: null,
+    ...overrides
+  }
 }
 
 describe('resolveWorktreeOperationRouteResult', () => {
@@ -824,8 +858,191 @@ describe('resolveWorktreeOperationRouteResult', () => {
       })
     })
 
-    it('fails an unknown folder workspace id closed', () => {
+    it('fails an unknown folder workspace id closed when catalog is not pending', () => {
       expect(resolveWorktreeOperationRouteResult({}, FOLDER_KEY)).toEqual({ kind: 'missing' })
+    })
+
+    it('returns { kind: "pending" } for an unknown folder workspace id when catalog is pending', () => {
+      expect(
+        resolveWorktreeOperationRouteResult(
+          {
+            startupWorktreeRefreshCompleted: false
+          },
+          FOLDER_KEY
+        )
+      ).toEqual({ kind: 'pending' })
+
+      expect(
+        resolveWorktreeOperationRouteResult(
+          {
+            runtimeEnvironments: [{ id: 'env-1' }],
+            runtimeEnvironmentCatalogHydrated: false
+          },
+          FOLDER_KEY
+        )
+      ).toEqual({ kind: 'pending' })
+    })
+  })
+})
+
+describe('pending worktree operation catalog routing', () => {
+  describe('hasPendingWorktreeOperationCatalog', () => {
+    it('returns true when runtimeEnvironmentCatalogHydrated is false and there are saved runtimes', () => {
+      expect(
+        hasPendingWorktreeOperationCatalog({
+          runtimeEnvironments: [{ id: 'env-1' }],
+          runtimeEnvironmentCatalogHydrated: false
+        })
+      ).toBe(true)
+    })
+
+    it('returns true when startupWorktreeRefreshCompleted is false', () => {
+      expect(
+        hasPendingWorktreeOperationCatalog({
+          startupWorktreeRefreshCompleted: false
+        })
+      ).toBe(true)
+    })
+
+    it('returns true when a saved runtime is connected/connecting but has published no rows yet', () => {
+      expect(
+        hasPendingWorktreeOperationCatalog({
+          runtimeEnvironments: [{ id: 'env-1' }],
+          runtimeEnvironmentCatalogHydrated: true,
+          runtimeStatusByEnvironmentId: new Map([
+            ['env-1', { status: makeRuntimeStatus(), checkedAt: 1 }]
+          ]),
+          worktreesByRepo: {},
+          detectedWorktreesByRepo: {}
+        })
+      ).toBe(true)
+
+      expect(
+        hasPendingWorktreeOperationCatalog({
+          runtimeEnvironments: [{ id: 'env-1' }],
+          runtimeEnvironmentCatalogHydrated: true,
+          runtimeStatusByEnvironmentId: new Map([
+            ['env-1', { status: null, remoteControl: makeRemoteControl({ state: 'awaiting_ready' }), checkedAt: 1 }]
+          ]),
+          worktreesByRepo: {},
+          detectedWorktreesByRepo: {}
+        })
+      ).toBe(true)
+    })
+
+    it('returns false when all saved runtimes have published rows or are disconnected', () => {
+      expect(
+        hasPendingWorktreeOperationCatalog({
+          runtimeEnvironments: [{ id: 'env-1' }],
+          runtimeEnvironmentCatalogHydrated: true,
+          runtimeStatusByEnvironmentId: new Map([
+            ['env-1', { status: makeRuntimeStatus(), checkedAt: 1 }]
+          ]),
+          worktreesByRepo: {
+            'repo-1': [worktree('runtime:env-1', 'env-1')]
+          }
+        })
+      ).toBe(false)
+
+      expect(
+        hasPendingWorktreeOperationCatalog({
+          runtimeEnvironments: [{ id: 'env-1' }],
+          runtimeEnvironmentCatalogHydrated: true,
+          runtimeStatusByEnvironmentId: new Map([
+            ['env-1', { status: makeRuntimeStatus({ remoteControl: makeRemoteControl({ state: 'closed' }) }), checkedAt: 1 }]
+          ]),
+          worktreesByRepo: {},
+          detectedWorktreesByRepo: {}
+        })
+      ).toBe(false)
+
+      expect(
+        hasPendingWorktreeOperationCatalog({
+          runtimeEnvironments: [{ id: 'env-1' }],
+          runtimeEnvironmentCatalogHydrated: true,
+          runtimeStatusByEnvironmentId: new Map([
+            ['env-1', { status: null, remoteControl: makeRemoteControl({ state: 'closed' }) }]
+          ]),
+          worktreesByRepo: {},
+          detectedWorktreesByRepo: {}
+        })
+      ).toBe(false)
+
+      expect(
+        hasPendingWorktreeOperationCatalog({
+          runtimeEnvironments: [],
+          runtimeEnvironmentCatalogHydrated: true,
+          worktreesByRepo: {},
+          detectedWorktreesByRepo: {}
+        })
+      ).toBe(false)
+    })
+  })
+
+  describe('resolveWorktreeOperationRouteResult with pending catalog', () => {
+    it('returns { kind: "pending" } for an unknown worktree ID when hasPendingWorktreeOperationCatalog is true', () => {
+      expect(
+        resolveWorktreeOperationRouteResult(
+          {
+            runtimeEnvironments: [{ id: 'env-1' }],
+            runtimeEnvironmentCatalogHydrated: false
+          },
+          WORKTREE_ID
+        )
+      ).toEqual({ kind: 'pending' })
+
+      expect(
+        resolveWorktreeOperationRouteResult(
+          {
+            startupWorktreeRefreshCompleted: false
+          },
+          WORKTREE_ID
+        )
+      ).toEqual({ kind: 'pending' })
+
+      expect(
+        resolveWorktreeOperationRouteResult(
+          {
+            runtimeEnvironments: [{ id: 'env-1' }],
+            runtimeEnvironmentCatalogHydrated: true,
+            runtimeStatusByEnvironmentId: new Map([
+              ['env-1', { status: makeRuntimeStatus(), checkedAt: 1 }]
+            ]),
+            worktreesByRepo: {},
+            detectedWorktreesByRepo: {}
+          },
+          WORKTREE_ID
+        )
+      ).toEqual({ kind: 'pending' })
+    })
+
+    it('returns { kind: "missing" } for an unknown worktree ID when hasPendingWorktreeOperationCatalog is false', () => {
+      expect(
+        resolveWorktreeOperationRouteResult(
+          {
+            runtimeEnvironments: [],
+            runtimeEnvironmentCatalogHydrated: true,
+            worktreesByRepo: {},
+            detectedWorktreesByRepo: {}
+          },
+          WORKTREE_ID
+        )
+      ).toEqual({ kind: 'missing' })
+
+      expect(
+        resolveWorktreeOperationRouteResult(
+          {
+            runtimeEnvironments: [{ id: 'env-1' }],
+            runtimeEnvironmentCatalogHydrated: true,
+            runtimeStatusByEnvironmentId: new Map([
+              ['env-1', { status: makeRuntimeStatus({ remoteControl: makeRemoteControl({ state: 'closed' }) }), checkedAt: 1 }]
+            ]),
+            worktreesByRepo: {},
+            detectedWorktreesByRepo: {}
+          },
+          WORKTREE_ID
+        )
+      ).toEqual({ kind: 'missing' })
     })
   })
 })

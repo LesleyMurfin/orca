@@ -4,6 +4,7 @@ import { FLOATING_TERMINAL_WORKTREE_ID } from '../../../shared/constants'
 import { brandEphemeralSetupTerminalWorktreeId } from '../../../shared/ephemeral-setup-terminal-worktree-id'
 import { folderWorkspaceKey } from '../../../shared/workspace-scope'
 import {
+  hasPendingTerminalWorktreeOwner,
   hasUnroutableTerminalWorktreeOwner,
   resolveTerminalHostOwnership,
   resolveTerminalWorktreeRoute
@@ -117,6 +118,38 @@ describe('resolveTerminalWorktreeRoute', () => {
     it('still fails a genuinely unknown worktree id closed in that same state', () => {
       expect(resolveTerminalWorktreeRoute(unstampedState(), 'repo-9::/stale')).toBeNull()
     })
+  })
+})
+
+describe('hasPendingTerminalWorktreeOwner', () => {
+  it('returns true when the worktree owner is unroutable and resolveWorktreeOperationRouteResult returns pending', () => {
+    const state = localState({
+      startupWorktreeRefreshCompleted: false
+    })
+
+    // An unknown worktree ID has an unroutable terminal owner and pending catalog resolution
+    expect(hasUnroutableTerminalWorktreeOwner(state, 'repo-unknown::/pending-wt')).toBe(true)
+    expect(hasPendingTerminalWorktreeOwner(state, 'repo-unknown::/pending-wt')).toBe(true)
+  })
+
+  it('returns false when resolveWorktreeOperationRouteResult returns missing', () => {
+    const state = localState({
+      startupWorktreeRefreshCompleted: true,
+      runtimeEnvironments: [],
+      runtimeEnvironmentCatalogHydrated: true
+    })
+
+    // An unknown worktree ID has missing route resolution
+    expect(hasUnroutableTerminalWorktreeOwner(state, 'repo-unknown::/missing-wt')).toBe(true)
+    expect(hasPendingTerminalWorktreeOwner(state, 'repo-unknown::/missing-wt')).toBe(false)
+  })
+
+  it('returns false when resolveWorktreeOperationRouteResult returns resolved', () => {
+    const state = localState()
+
+    // Known local worktree resolves successfully
+    expect(hasUnroutableTerminalWorktreeOwner(state, 'repo-1::/w')).toBe(false)
+    expect(hasPendingTerminalWorktreeOwner(state, 'repo-1::/w')).toBe(false)
   })
 })
 

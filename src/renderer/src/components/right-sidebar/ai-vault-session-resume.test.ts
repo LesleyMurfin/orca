@@ -1,16 +1,19 @@
 import { describe, expect, it } from 'vitest'
 import type { Repo } from '../../../../shared/repo-types'
+import type { PublicKnownRuntimeEnvironment } from '../../../../shared/runtime-environments'
+import type { RuntimeStatus } from '../../../../shared/runtime-types'
 import type { Worktree } from '../../../../shared/worktree/types'
-import type { AiVaultSessionWorktreeInfo } from './ai-vault-session-worktree'
 import { folderWorkspaceKey } from '../../../../shared/workspace-scope'
 import { resolveAiVaultSessionLaunchTarget } from './ai-vault-session-launch-target'
 import {
   aiVaultSessionResumeLabel,
   aiVaultSessionRowResumeGating,
   type AiVaultSessionResumeTargetState,
+  isKnownAiVaultResumeWorkspaceTarget,
   resolveAiVaultSessionResumeActions,
   resolveAiVaultSessionResumeState
 } from './ai-vault-session-resume'
+import type { AiVaultSessionWorktreeInfo } from './ai-vault-session-worktree'
 
 function makeWorktree(overrides: Partial<Worktree> = {}): Worktree {
   return {
@@ -45,6 +48,32 @@ function makeRepo(overrides: Partial<Repo> = {}): Repo {
     ...overrides
   }
 }
+function makeRuntimeEnvironment(id: string): PublicKnownRuntimeEnvironment {
+  const endpointId = `ws-${id}`
+  return {
+    id,
+    name: id,
+    createdAt: 1,
+    updatedAt: 1,
+    lastUsedAt: null,
+    runtimeId: null,
+    endpoints: [{ id: endpointId, kind: 'websocket', label: 'WebSocket', endpoint: 'ws://x' }],
+    preferredEndpointId: endpointId
+  }
+}
+
+function makeRuntimeStatus(overrides: Partial<RuntimeStatus> = {}): RuntimeStatus {
+  return {
+    runtimeId: 'rt-1',
+    rendererGraphEpoch: 1,
+    graphStatus: 'ready',
+    authoritativeWindowId: null,
+    liveTabCount: 0,
+    liveLeafCount: 0,
+    ...overrides
+  }
+}
+
 
 function makeTargetState(
   overrides: Partial<AiVaultSessionResumeTargetState> = {}
@@ -156,6 +185,60 @@ describe('resolveAiVaultSessionResumeState', () => {
         activeWorktreeId: null,
         worktrees: [],
         repos: [{ id: 'repo-1', connectionId: 'ssh-1' } as Repo]
+      })
+    ).toEqual({
+      blocked: true,
+      worktreeId: null,
+      usesSessionWorktree: false
+    })
+  })
+
+  // Symptom A: resuming a runtime-owned session on a cold start errored with "the worktree owner
+  // could not be resolved". The router now calls that target `pending` rather than `missing`;
+  // Resume must stay DISABLED for it — a pending target is not clickable-then-error, and the
+  // panel's target state carries the same hydration evidence the router reads.
+  it('keeps Resume blocked while the target workspace is still arriving from its host', () => {
+    expect(
+      resolveAiVaultSessionResumeState({
+        sessionFilePath: HOST_SESSION_FILE,
+        worktreeInfo: makeWorktreeInfo('active'),
+        activeWorktreeId: null,
+        worktrees: [],
+        repos: [],
+        targetState: makeTargetState({
+          repos: [makeRepo({ id: 'repo-local' })],
+          worktreesByRepo: {},
+          runtimeEnvironments: [makeRuntimeEnvironment('hub-a')],
+          runtimeEnvironmentCatalogHydrated: true,
+          removedRuntimeEnvironmentIds: new Set<string>(),
+          runtimeStatusByEnvironmentId: new Map([
+            ['hub-a', { status: makeRuntimeStatus({ graphStatus: 'ready' }), checkedAt: 1 }]
+          ]),
+          startupWorktreeRefreshCompleted: true
+        })
+      })
+    ).toEqual({
+      blocked: true,
+      worktreeId: null,
+      usesSessionWorktree: false
+    })
+  })
+
+  it('keeps Resume blocked when the runtime catalog is unhydrated', () => {
+    expect(
+      resolveAiVaultSessionResumeState({
+        sessionFilePath: HOST_SESSION_FILE,
+        worktreeInfo: makeWorktreeInfo('active'),
+        activeWorktreeId: null,
+        worktrees: [],
+        repos: [],
+        targetState: makeTargetState({
+          repos: [makeRepo({ id: 'repo-local' })],
+          worktreesByRepo: {},
+          runtimeEnvironments: [makeRuntimeEnvironment('hub-a')],
+          runtimeEnvironmentCatalogHydrated: false,
+          startupWorktreeRefreshCompleted: false
+        })
       })
     ).toEqual({
       blocked: true,
@@ -623,5 +706,49 @@ describe('aiVaultSessionRowResumeGating', () => {
       resumeDisabled: false,
       canCopyResumeCommand: true
     })
+  })
+
+  it('disables resume for unknown target worktrees when runtime catalog is pending', () => {
+    const pendingResumeState = resolveAiVaultSessionResumeState({
+      sessionFilePath: HOST_SESSION_FILE,
+      worktreeInfo: makeWorktreeInfo('active'),
+      activeWorktreeId: null,
+      worktrees: [],
+      repos: [],
+      targetState: makeTargetState({
+        repos: [makeRepo({ id: 'repo-local' })],
+        worktreesByRepo: {},
+        runtimeEnvironments: [makeRuntimeEnvironment('hub-a')],
+        runtimeEnvironmentCatalogHydrated: true,
+        removedRuntimeEnvironmentIds: new Set<string>(),
+        runtimeStatusByEnvironmentId: new Map([
+          ['hub-a', { status: makeRuntimeStatus({ graphStatus: 'ready' }), checkedAt: 1 }]
+        ]),
+        startupWorktreeRefreshCompleted: true
+      })
+    })
+
+    expect(pendingResumeState.blocked).toBe(true)
+    expect(aiVaultSessionRowResumeGating(sessionWithTurns, pendingResumeState)).toEqual({
+      resumeDisabled: true,
+      canCopyResumeCommand: true
+    })
+  })
+
+  it('rejects targets as unknown when worktree operation route is pending', () => {
+    const pendingTargetState = makeTargetState({
+      repos: [makeRepo({ id: 'repo-local' })],
+      worktreesByRepo: {},
+      runtimeEnvironments: [makeRuntimeEnvironment('hub-a')],
+      runtimeEnvironmentCatalogHydrated: true,
+      removedRuntimeEnvironmentIds: new Set<string>(),
+      runtimeStatusByEnvironmentId: new Map([
+        ['hub-a', { status: makeRuntimeStatus({ graphStatus: 'ready' }), checkedAt: 1 }]
+      ]),
+      startupWorktreeRefreshCompleted: true
+    })
+
+    expect(isKnownAiVaultResumeWorkspaceTarget(pendingTargetState, 'repo-remote::/worktree-pending')).toBe(false)
+    expect(isKnownAiVaultResumeWorkspaceTarget(pendingTargetState, folderWorkspaceKey('folder-pending'))).toBe(false)
   })
 })

@@ -70,7 +70,12 @@ export default function AiVaultPanel(): React.JSX.Element {
     useShallow((state) => ({
       folderWorkspaces: state.folderWorkspaces,
       projectGroups: state.projectGroups,
+      removedRuntimeEnvironmentIds: state.removedRuntimeEnvironmentIds,
       repos: state.repos,
+      runtimeEnvironmentCatalogHydrated: state.runtimeEnvironmentCatalogHydrated,
+      runtimeEnvironments: state.runtimeEnvironments,
+      runtimeStatusByEnvironmentId: state.runtimeStatusByEnvironmentId,
+      startupWorktreeRefreshCompleted: state.startupWorktreeRefreshCompleted,
       worktreesByRepo: state.worktreesByRepo
     }))
   )

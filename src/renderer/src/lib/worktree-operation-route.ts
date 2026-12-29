@@ -1,4 +1,6 @@
 import type { AppState } from '@/store/types'
+import type { RuntimeHostStatusSnapshot } from '../../../shared/runtime-host-status'
+import type { RuntimeStatus } from '../../../shared/runtime-types'
 import {
   LOCAL_EXECUTION_HOST_ID,
   parseExecutionHostId,
@@ -18,6 +20,7 @@ import {
   getExecutionHostIdForFolderWorkspace,
   type FolderWorkspaceRuntimeOwnerState
 } from './folder-workspace-runtime-owner'
+import { runtimeHostConnectionStateForEntry } from '@/runtime/runtime-host-connection-state'
 
 export { resolveExplicitWorktreeOperationRouteResult } from './worktree-operation-catalog-route'
 
@@ -30,6 +33,7 @@ export type WorktreeOperationRouteResolution =
   | { kind: 'resolved'; route: WorktreeOperationRoute }
   | { kind: 'ambiguous' }
   | { kind: 'missing' }
+  | { kind: 'pending' }
 
 export type WorktreeOperationOwnerRecord = {
   id: string
@@ -45,6 +49,15 @@ export type WorktreeOperationRouteState = FolderWorkspaceRuntimeOwnerState & {
   detectedWorktreesByRepo?: Record<string, { worktrees: readonly WorktreeOperationOwnerRecord[] }>
   runtimeEnvironmentCatalogHydrated?: boolean
   removedRuntimeEnvironmentIds?: ReadonlySet<string>
+  runtimeStatusByEnvironmentId?: ReadonlyMap<
+    string,
+    {
+      status: RuntimeStatus | null
+      remoteControl?: RuntimeStatus['remoteControl'] | null
+      snapshot?: RuntimeHostStatusSnapshot
+    }
+  >
+  startupWorktreeRefreshCompleted?: boolean
 }
 
 /**
@@ -195,6 +208,62 @@ export function resolveWorktreeOperationRoute(
   return resolution.kind === 'resolved' ? resolution.route : null
 }
 
+function runtimeEnvironmentHasPublishedRows(
+  state: WorktreeOperationRouteState,
+  environmentId: string
+): boolean {
+  for (const repo of state.repos ?? []) {
+    const host = parseExecutionHostId(repo.executionHostId ?? undefined)
+    if (host?.kind === 'runtime' && host.environmentId === environmentId) {
+      return true
+    }
+  }
+  for (const worktrees of Object.values(state.worktreesByRepo ?? {})) {
+    for (const worktree of worktrees) {
+      const host = parseExecutionHostId(worktree.hostId)
+      if (
+        worktree.runtimeOwnerEnvironmentId === environmentId ||
+        (host?.kind === 'runtime' && host.environmentId === environmentId)
+      ) {
+        return true
+      }
+    }
+  }
+  return false
+}
+
+export function hasPendingWorktreeOperationCatalog(
+  state: WorktreeOperationRouteState
+): boolean {
+  if (state.startupWorktreeRefreshCompleted === false) {
+    return true
+  }
+  if (state.runtimeEnvironmentCatalogHydrated === false) {
+    if (state.runtimeEnvironments === undefined || state.runtimeEnvironments.length > 0) {
+      return true
+    }
+  }
+  const statuses = state.runtimeStatusByEnvironmentId
+  if (statuses === undefined) {
+    return false
+  }
+  return (state.runtimeEnvironments ?? []).some((environment) => {
+    const environmentId = environment.id
+    if (state.removedRuntimeEnvironmentIds?.has(environmentId)) {
+      return false
+    }
+    const entry = statuses.get(environmentId)
+    const connectionState = runtimeHostConnectionStateForEntry(entry)
+    if (connectionState === 'disconnected') {
+      return false
+    }
+    return (
+      state.startupWorktreeRefreshCompleted === false ||
+      !runtimeEnvironmentHasPublishedRows(state, environmentId)
+    )
+  })
+}
+
 /**
  * Owner precedence for owner-routed operations: stamped identity first, the legacy
  * pre-owner-projection branches strictly below it, and an id no row can place fails closed —
@@ -227,7 +296,7 @@ export function resolveWorktreeOperationRouteResult(
   const repoId = getRepoIdFromWorktreeId(worktreeId)
   const hasKnownRepo = state.repos?.some((repo) => repo.id === repoId) === true
   if (!hasKnownWorktree && !hasKnownRepo) {
-    return { kind: 'missing' }
+    return hasPendingWorktreeOperationCatalog(state) ? { kind: 'pending' } : { kind: 'missing' }
   }
 
   // Why: pre-owner-projection runtimes published no host fields; terminal routing retains their single focused-runtime behavior.
@@ -301,8 +370,9 @@ function resolveFolderWorkspaceOperationRoute(
   folderWorkspaceId: string
 ): WorktreeOperationRouteResolution {
   if (!findFolderWorkspaceOwner(state, folderWorkspaceId)) {
-    // Why: deleted/stale folder ids keep failing closed like unknown worktrees.
-    return { kind: 'missing' }
+    // Why: deleted/stale folder ids fail closed like unknown worktrees, but stay
+    // pending while the catalog is still arriving from startup or remote hosts.
+    return hasPendingWorktreeOperationCatalog(state) ? { kind: 'pending' } : { kind: 'missing' }
   }
   // Why: a found folder record is positive identity evidence, so keep terminal-owner parity;
   // the worktree legacy hydration gates would fail local folders closed whenever unrelated

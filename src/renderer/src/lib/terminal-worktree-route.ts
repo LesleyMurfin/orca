@@ -2,7 +2,6 @@ import { FLOATING_TERMINAL_WORKTREE_ID } from '../../../shared/constants'
 import { isEphemeralSetupTerminalWorktreeId } from '../../../shared/ephemeral-setup-terminal-worktree-id'
 import { parseExecutionHostId } from '../../../shared/execution-host'
 import { parseWorkspaceKey } from '../../../shared/workspace-scope'
-import type { AppState } from '@/store/types'
 import {
   getExplicitRuntimeEnvironmentIdForWorktree,
   getRuntimeEnvironmentIdForWorktree,
@@ -131,7 +130,7 @@ function resolveFloatingScopeOwnership(
 }
 
 export function resolveTerminalWorktreeRoute(
-  state: AppState,
+  state: WorktreeRuntimeOwnerState,
   worktreeId: string | null | undefined
 ): TerminalWorktreeRoute | null {
   const ownership = resolveTerminalHostOwnership(state, worktreeId, 'spawn')
@@ -140,6 +139,19 @@ export function resolveTerminalWorktreeRoute(
     : { runtimeEnvironmentId: ownership.runtimeEnvironmentId }
 }
 
-export function hasUnroutableTerminalWorktreeOwner(state: AppState, worktreeId: string): boolean {
+export function hasUnroutableTerminalWorktreeOwner(
+  state: WorktreeRuntimeOwnerState,
+  worktreeId: string
+): boolean {
   return resolveTerminalWorktreeRoute(state, worktreeId) === null
+}
+
+export function hasPendingTerminalWorktreeOwner(
+  state: WorktreeRuntimeOwnerState,
+  worktreeId: string
+): boolean {
+  return (
+    hasUnroutableTerminalWorktreeOwner(state, worktreeId) &&
+    resolveWorktreeOperationRouteResult(state, worktreeId).kind === 'pending'
+  )
 }

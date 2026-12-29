@@ -2,6 +2,8 @@
 export const REMOTE_WORKTREE_LIST_PARITY_LIMIT = 10_000
 export const WORKTREE_REMOVAL_AMBIGUOUS_ERROR =
   'Workspace identity is ambiguous across hosts. Refresh projects and try again.'
+export const WORKTREE_REMOVAL_HOST_CATALOG_LOADING_ERROR =
+  'Workspaces from remote hosts are still loading. Please wait a moment and try again.'
 // Why (STA-4343): the confirmed row names the host to delete on. If the route
 // no longer lands there, deleting anyway destroys another host's workspace.
 export const WORKTREE_REMOVAL_HOST_CHANGED_ERROR =

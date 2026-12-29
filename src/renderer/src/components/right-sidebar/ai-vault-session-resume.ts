@@ -5,6 +5,7 @@ import {
   getAiVaultResumeWorkspaceExecutionHostId,
   getAiVaultResumeWorkspaceTargetStatus
 } from '@/lib/ai-vault-resume-target'
+import { resolveWorktreeOperationRouteResult } from '@/lib/worktree-operation-route'
 import {
   isAiVaultSessionResumableContent,
   type AiVaultSession
@@ -22,7 +23,17 @@ import {
 export type AiVaultSessionResumeTargetState = Pick<
   AppState,
   'folderWorkspaces' | 'projectGroups' | 'repos' | 'worktreesByRepo'
->
+> &
+  Partial<
+    Pick<
+      AppState,
+      | 'runtimeEnvironments'
+      | 'runtimeEnvironmentCatalogHydrated'
+      | 'removedRuntimeEnvironmentIds'
+      | 'runtimeStatusByEnvironmentId'
+      | 'startupWorktreeRefreshCompleted'
+    >
+  >
 
 export type AiVaultSessionResumeState = {
   blocked: boolean
@@ -157,12 +168,15 @@ export function resolveAiVaultSessionResumeActions(args: {
     }
   }
 }
-
 export function isKnownAiVaultResumeWorkspaceTarget(
   state: AiVaultSessionResumeTargetState,
   workspaceId: string | null
 ): boolean {
   if (!workspaceId) {
+    return false
+  }
+
+  if (resolveWorktreeOperationRouteResult(state, workspaceId).kind === 'pending') {
     return false
   }
 
@@ -226,6 +240,8 @@ function resolveAiVaultResumeTargetState(args: {
     folderWorkspaces: [],
     projectGroups: [],
     repos: [...args.repos],
+    runtimeStatusByEnvironmentId: new Map(),
+    startupWorktreeRefreshCompleted: true,
     worktreesByRepo
   }
 }
