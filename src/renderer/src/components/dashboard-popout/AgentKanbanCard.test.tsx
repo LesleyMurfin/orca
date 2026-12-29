@@ -344,4 +344,108 @@ describe('AgentKanbanCard', () => {
 
     expect(screen.getByText('2分')).toBeInTheDocument()
   })
+
+  it('renders review check pills for passing, failing, pending, running, queued, and neutral status', () => {
+    const { rerender } = renderCard({
+      card: card({
+        review: { number: 1234, state: 'open', status: 'success' }
+      }),
+      now: 1_000
+    })
+    expect(screen.getByRole('img', { name: 'Passing checks' })).toBeInTheDocument()
+
+    rerender(
+      <TooltipProvider>
+        <AgentKanbanCard
+          card={card({ review: { number: 1234, state: 'open', status: 'failure' } })}
+          now={1_000}
+          onOpenTerminal={vi.fn()}
+        />
+      </TooltipProvider>
+    )
+    expect(screen.getByRole('img', { name: 'Failing checks' })).toBeInTheDocument()
+
+    rerender(
+      <TooltipProvider>
+        <AgentKanbanCard
+          card={card({ review: { number: 1234, state: 'open', status: 'running' } })}
+          now={1_000}
+          onOpenTerminal={vi.fn()}
+        />
+      </TooltipProvider>
+    )
+    expect(screen.getByRole('img', { name: 'Running checks' })).toBeInTheDocument()
+
+    rerender(
+      <TooltipProvider>
+        <AgentKanbanCard
+          card={card({ review: { number: 1234, state: 'open', status: 'queued' } })}
+          now={1_000}
+          onOpenTerminal={vi.fn()}
+        />
+      </TooltipProvider>
+    )
+    expect(screen.getByRole('img', { name: 'Queued checks' })).toBeInTheDocument()
+
+    rerender(
+      <TooltipProvider>
+        <AgentKanbanCard
+          card={card({ review: { number: 1234, state: 'open', status: 'pending' } })}
+          now={1_000}
+          onOpenTerminal={vi.fn()}
+        />
+      </TooltipProvider>
+    )
+    expect(screen.getByRole('img', { name: 'Pending checks' })).toBeInTheDocument()
+
+    rerender(
+      <TooltipProvider>
+        <AgentKanbanCard
+          card={card({ review: { number: 1234, state: 'open', status: 'neutral' } })}
+          now={1_000}
+          onOpenTerminal={vi.fn()}
+        />
+      </TooltipProvider>
+    )
+    expect(screen.getByRole('img', { name: 'Neutral checks' })).toBeInTheDocument()
+  })
+
+  it('renders a fallback review pill when hasReview is true without a loaded review', () => {
+    renderCard({
+      card: card({
+        hasReview: true,
+        review: undefined
+      }),
+      now: 1_000
+    })
+    expect(screen.getByRole('img', { name: 'Open review' })).toBeInTheDocument()
+    expect(screen.getByText('PR')).toBeInTheDocument()
+  })
+
+  it('rerenders when card review status updates', () => {
+    const onOpenTerminal = vi.fn()
+    agentIconRender.mockClear()
+    const { rerender } = renderCard({
+      card: card({
+        review: { number: 555, state: 'open', status: 'running' }
+      }),
+      now: 1_000,
+      onOpenTerminal
+    })
+    expect(agentIconRender).toHaveBeenCalledTimes(1)
+
+    rerender(
+      <TooltipProvider>
+        <AgentKanbanCard
+          card={card({
+            review: { number: 555, state: 'open', status: 'success' }
+          })}
+          now={1_000}
+          onOpenTerminal={onOpenTerminal}
+        />
+      </TooltipProvider>
+    )
+    expect(agentIconRender).toHaveBeenCalledTimes(2)
+    expect(screen.getByRole('img', { name: 'Passing checks' })).toBeInTheDocument()
+  })
 })

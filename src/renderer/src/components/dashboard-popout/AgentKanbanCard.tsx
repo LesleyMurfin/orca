@@ -2,6 +2,10 @@ import { memo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import {
   ChevronRight,
+  CircleCheck,
+  CircleDot,
+  CircleX,
+  Clock,
   GitMerge,
   GitPullRequest,
   GitPullRequestClosed,
@@ -103,6 +107,7 @@ function sameCard(a: DashboardCard, b: DashboardCard): boolean {
     a.hasReview === b.hasReview &&
     a.review?.number === b.review?.number &&
     a.review?.state === b.review?.state &&
+    a.review?.status === b.review?.status &&
     sameSubagents(a.subagents, b.subagents) &&
     a.startedAt === b.startedAt &&
     a.finishedAt === b.finishedAt &&
@@ -132,14 +137,33 @@ const REVIEW_PRESENTATION = {
   }
 } as const
 
-function ReviewPill({ card }: { card: DashboardCard }): React.JSX.Element | null {
+export function ReviewPill({ card }: { card: DashboardCard }): React.JSX.Element | null {
   if (!card.review) {
-    return null
+    if (!card.hasReview) {
+      return null
+    }
+    return (
+      <span
+        role="img"
+        aria-label={translate('dashboardPopout.card.review.open', 'Open review')}
+        className={cn(
+          'inline-flex shrink-0 items-center gap-0.5 rounded-full border px-1 py-px text-[10px] leading-none tabular-nums',
+          REVIEW_PRESENTATION.open.className
+        )}
+      >
+        <GitPullRequest className="size-2.5" aria-hidden />
+        <span>{translate('dashboardPopout.card.review.badge', 'PR')}</span>
+      </span>
+    )
   }
-  const presentation = REVIEW_PRESENTATION[card.review.state]
+  const state =
+    card.review.state && card.review.state in REVIEW_PRESENTATION
+      ? card.review.state
+      : 'open'
+  const presentation = REVIEW_PRESENTATION[state]
   const Icon = presentation.icon
   const title = (() => {
-    switch (card.review.state) {
+    switch (state) {
       case 'open':
         return translate('dashboardPopout.card.review.open', 'Open review')
       case 'draft':
@@ -160,6 +184,63 @@ function ReviewPill({ card }: { card: DashboardCard }): React.JSX.Element | null
       )}
     >
       <Icon className="size-2.5" aria-hidden />#{card.review.number}
+    </span>
+  )
+}
+
+const CHECK_PRESENTATION = {
+  success: {
+    icon: CircleCheck,
+    className: 'border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300',
+    label: 'Passing checks'
+  },
+  failure: {
+    icon: CircleX,
+    className: 'border-destructive/30 bg-destructive/10 text-destructive',
+    label: 'Failing checks'
+  },
+  pending: {
+    icon: Clock,
+    className: 'border-amber-500/30 bg-amber-500/10 text-amber-700 dark:text-amber-300',
+    label: 'Pending checks'
+  },
+  running: {
+    icon: Clock,
+    className: 'border-amber-500/30 bg-amber-500/10 text-amber-700 dark:text-amber-300',
+    label: 'Running checks'
+  },
+  queued: {
+    icon: Clock,
+    className: 'border-amber-500/30 bg-amber-500/10 text-amber-700 dark:text-amber-300',
+    label: 'Queued checks'
+  },
+  neutral: {
+    icon: CircleDot,
+    className: 'border-border bg-muted/60 text-muted-foreground',
+    label: 'Neutral checks'
+  }
+} as const
+
+export function ReviewChecksPill({ card }: { card: DashboardCard }): React.JSX.Element | null {
+  const status = card.review?.status
+  if (!status) {
+    return null
+  }
+  const config =
+    status in CHECK_PRESENTATION
+      ? CHECK_PRESENTATION[status as keyof typeof CHECK_PRESENTATION]
+      : CHECK_PRESENTATION.neutral
+  const Icon = config.icon
+  return (
+    <span
+      role="img"
+      aria-label={config.label}
+      className={cn(
+        'inline-flex shrink-0 items-center gap-0.5 rounded-full border px-1 py-px text-[10px] leading-none',
+        config.className
+      )}
+    >
+      <Icon className="size-2.5" aria-hidden />
     </span>
   )
 }
@@ -340,6 +421,7 @@ export const AgentKanbanCard = memo(
           />
           {worktreeInFooter ? <span className="truncate">{card.worktreeName}</span> : null}
           <ReviewPill card={card} />
+          <ReviewChecksPill card={card} />
           {displayTimestamp(card) > 0 ? (
             <span className="ml-auto shrink-0 pl-1 tabular-nums">
               {formatStartedAgo(displayTimestamp(card), now)}

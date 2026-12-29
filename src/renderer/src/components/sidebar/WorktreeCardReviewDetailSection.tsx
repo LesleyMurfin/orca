@@ -170,7 +170,7 @@ export function WorktreeCardReviewDetailSection({
         <div className="text-[13px] font-semibold leading-snug text-foreground break-words">
           {review.title}
         </div>
-        {(review.state || (review.status && review.status !== 'neutral')) && (
+        {(review.state || review.status !== undefined) && (
           <div className="flex flex-wrap gap-1">
             <ReviewStateBadge state={review.state} label={reviewLabel} />
             <ReviewChecksBadge status={review.status} />

@@ -9,7 +9,7 @@ export function branchDisplayName(branch: string): string {
   return branch.replace(/^refs\/heads\//, '')
 }
 
-export function checksLabel(status: CheckStatus): string {
+export function checksLabel(status: CheckStatus | string | null | undefined): string {
   switch (status) {
     case 'success':
       return 'Passing'
@@ -17,8 +17,14 @@ export function checksLabel(status: CheckStatus): string {
       return 'Failing'
     case 'pending':
       return 'Pending'
+    case 'running':
+      return 'Running'
+    case 'queued':
+      return 'Queued'
     case 'neutral':
-      return ''
+      return 'Neutral'
+    default:
+      return 'Neutral'
   }
 }
 

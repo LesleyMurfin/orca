@@ -17,7 +17,7 @@ export const OptionalPRRefreshReason = z
   })
 
 export const PrForBranch = RepoSelector.extend({
-  branch: requiredString('Missing branch'),
+  branch: z.string().nullable().default('').transform((value) => value ?? ''),
   reason: OptionalPRRefreshReason,
   linkedPRNumber: z.number().int().positive().nullable().optional(),
   fallbackPRNumber: z.number().int().positive().nullable().optional(),

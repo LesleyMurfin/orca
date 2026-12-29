@@ -2,6 +2,9 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import type { ReactNode } from 'react'
 import { describe, expect, it, vi } from 'vitest'
 import { WorktreeCardDetailsHover, WorktreeCardMetaBadges } from './WorktreeCardMeta'
+import { ReviewChecksBadge } from './WorktreeCardMetadataStatusBadges'
+import { buildWorktreeCardPresentation } from './worktree-card-presentation'
+import type { WorktreeCardController } from './use-worktree-card-controller'
 
 vi.mock('@/components/ui/hover-card', () => ({
   HoverCard: ({ children }: { children: ReactNode }) => <>{children}</>,
@@ -379,5 +382,69 @@ describe('WorktreeCardDetailsHover', () => {
     expect(markup).toContain('Loading Linear issue...')
     expect(markup).toContain('https://linear.app/acme/issue/ENG-123')
     expect(markup).toContain('View on Linear')
+  })
+})
+
+describe('ReviewChecksBadge', () => {
+  it('gracefully renders for all check statuses without returning null', () => {
+    const statuses = [
+      'success',
+      'failure',
+      'pending',
+      'running',
+      'queued',
+      'neutral',
+      undefined,
+      null
+    ] as const
+    for (const status of statuses) {
+      const markup = renderToStaticMarkup(<ReviewChecksBadge status={status} />)
+      expect(markup).toBeTruthy()
+      expect(markup).toContain('Checks:')
+    }
+  })
+
+  it('renders expected labels for specific statuses', () => {
+    expect(renderToStaticMarkup(<ReviewChecksBadge status="success" />)).toContain('Checks: Passing')
+    expect(renderToStaticMarkup(<ReviewChecksBadge status="failure" />)).toContain('Checks: Failing')
+    expect(renderToStaticMarkup(<ReviewChecksBadge status="running" />)).toContain('Checks: Running')
+    expect(renderToStaticMarkup(<ReviewChecksBadge status="queued" />)).toContain('Checks: Queued')
+    expect(renderToStaticMarkup(<ReviewChecksBadge status="pending" />)).toContain('Checks: Pending')
+    expect(renderToStaticMarkup(<ReviewChecksBadge status="neutral" />)).toContain('Checks: Neutral')
+    expect(renderToStaticMarkup(<ReviewChecksBadge status={undefined} />)).toContain('Checks: Neutral')
+  })
+})
+
+describe('buildWorktreeCardPresentation', () => {
+  it('preserves PR review badge in metadata badges row under newCardStyle', () => {
+    const presentation = buildWorktreeCardPresentation({
+      worktree: {
+        id: 'wt-1',
+        displayName: 'feature',
+        branch: 'refs/heads/feature',
+        isMainWorktree: false
+      },
+      repo: { id: 'repo-1' },
+      branch: 'feature',
+      isFolder: false,
+      visibleCardTitle: 'feature',
+      workspacePorts: [],
+      newCardStyle: true,
+      compactCards: false,
+      hasDetails: true,
+      hasPorts: false,
+      showStatus: true,
+      metaReview: {
+        provider: 'github',
+        number: 42,
+        title: 'PR 42',
+        state: 'open'
+      },
+      cardProps: ['status', 'pr']
+    } as unknown as WorktreeCardController)
+
+    expect(presentation.titleRowIndicators).not.toBeNull()
+    const markup = renderToStaticMarkup(presentation.titleRowIndicators!)
+    expect(markup).toContain('Linked PR #42')
   })
 })

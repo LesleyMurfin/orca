@@ -246,6 +246,9 @@ export function buildPRRefreshCandidate(
       : cachedFallbackPRNumber != null
         ? 'pr-cache'
         : 'hosted-review'
+  if (!branch && worktree.linkedPR == null && fallbackPRNumber == null) {
+    return null
+  }
   const sshStatus = repo.connectionId
     ? state.sshConnectionStates.get(repo.connectionId)?.status
     : null

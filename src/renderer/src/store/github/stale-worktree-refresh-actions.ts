@@ -46,7 +46,7 @@ export const createStaleWorktreeRefreshActions = (
         : cardProps.includes('pr') || rawCardProps.includes('ci')) ||
       rightSidebarShowsPullRequestData(state)
 
-    if (shouldRefreshPR && !worktree.isBare && branch) {
+    if (shouldRefreshPR && !worktree.isBare && (branch || worktree.linkedPR != null)) {
       const candidate = buildPRRefreshCandidate(state, worktree)
       if (candidate) {
         if (getPRRefreshRuntimeRepoTarget(state, candidate)) {

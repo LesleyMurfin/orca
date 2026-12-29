@@ -1,4 +1,5 @@
 import type { AgentType, AgentWorkingMode } from './agent-status-types'
+import type { CheckStatus } from './github/pull-request-types'
 import type { ExecutionHostId } from './execution-host'
 import type { RepoIcon } from './repo-icon'
 import type { TuiAgent } from './tui-agent'
@@ -50,6 +51,7 @@ export function dashboardCardDisplayState(
 export type DashboardCardReview = {
   number: number
   state: 'open' | 'closed' | 'merged' | 'draft'
+  status?: CheckStatus
 }
 
 export type DashboardCardSubagent = {

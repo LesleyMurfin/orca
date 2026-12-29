@@ -156,15 +156,12 @@ export function ReviewStateBadge({
 export function ReviewChecksBadge({
   status
 }: {
-  status: WorktreeCardPrDisplay['status']
+  status: WorktreeCardPrDisplay['status'] | string | null | undefined
 }): React.JSX.Element | null {
-  if (!status || status === 'neutral') {
-    return null
-  }
+  const normalizedStatus = status ?? 'neutral'
+  const label = `Checks: ${checksLabel(normalizedStatus)}`
 
-  const label = `Checks: ${checksLabel(status)}`
-
-  if (status === 'success') {
+  if (normalizedStatus === 'success') {
     return (
       <MetadataStatusBadge
         label={label}
@@ -175,7 +172,7 @@ export function ReviewChecksBadge({
     )
   }
 
-  if (status === 'failure') {
+  if (normalizedStatus === 'failure') {
     return (
       <MetadataStatusBadge
         label={label}
@@ -186,12 +183,27 @@ export function ReviewChecksBadge({
     )
   }
 
+  if (
+    normalizedStatus === 'pending' ||
+    normalizedStatus === 'running' ||
+    normalizedStatus === 'queued'
+  ) {
+    return (
+      <MetadataStatusBadge
+        label={label}
+        className="border-amber-500/25 bg-amber-500/5 text-amber-600 dark:text-amber-300"
+      >
+        <Clock />
+      </MetadataStatusBadge>
+    )
+  }
+
   return (
     <MetadataStatusBadge
       label={label}
-      className="border-amber-500/25 bg-amber-500/5 text-amber-600 dark:text-amber-300"
+      className="border-border bg-muted/30 text-muted-foreground"
     >
-      <Clock />
+      <CircleDot />
     </MetadataStatusBadge>
   )
 }

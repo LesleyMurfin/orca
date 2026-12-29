@@ -245,4 +245,39 @@ describe('hosted review RPC methods', () => {
     })
     expect(response).toMatchObject({ ok: true, result: { ok: true, stackNumber: 60 } })
   })
+
+  it('accepts empty branch on hostedReview.forBranch and hostedReview.getCreationEligibility', async () => {
+    const runtime = {
+      getRuntimeId: () => 'test-runtime',
+      getHostedReviewForBranch: vi.fn().mockResolvedValue(null),
+      getHostedReviewCreationEligibility: vi.fn().mockResolvedValue({
+        canCreate: false,
+        blockedReason: 'detached_head'
+      })
+    } as unknown as OrcaRuntimeService
+    const dispatcher = new RpcDispatcher({ runtime, methods: HOSTED_REVIEW_METHODS })
+
+    const responseForBranch = await dispatcher.dispatch(
+      makeRequest('hostedReview.forBranch', {
+        repo: '/repo',
+        branch: '',
+        linkedGitHubPR: 12
+      })
+    )
+    expect(responseForBranch).toMatchObject({ ok: true })
+    expect(runtime.getHostedReviewForBranch).toHaveBeenCalledWith(
+      expect.objectContaining({ repoSelector: '/repo', branch: '', linkedGitHubPR: 12 })
+    )
+
+    const responseEligibility = await dispatcher.dispatch(
+      makeRequest('hostedReview.getCreationEligibility', {
+        repo: '/repo',
+        branch: ''
+      })
+    )
+    expect(responseEligibility).toMatchObject({ ok: true })
+    expect(runtime.getHostedReviewCreationEligibility).toHaveBeenCalledWith(
+      expect.objectContaining({ repoSelector: '/repo', branch: '' })
+    )
+  })
 })

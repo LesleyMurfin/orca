@@ -66,4 +66,50 @@ describe('github.prForBranch refresh reason', () => {
       undefined
     )
   })
+
+  it('accepts empty or omitted branch when linkedPRNumber is present on detached HEAD', async () => {
+    const runtime = {
+      getRuntimeId: () => 'test-runtime',
+      getRepoPRForBranch: vi.fn().mockResolvedValue({ kind: 'no-pr', fetchedAt: 1 })
+    } as unknown as OrcaRuntimeService
+    const dispatcher = new RpcDispatcher({ runtime, methods: GITHUB_METHODS })
+
+    const responseWithEmptyBranch = await dispatcher.dispatch(
+      makeRequest('github.prForBranch', {
+        repo: 'repo-1',
+        branch: '',
+        linkedPRNumber: 42
+      })
+    )
+    expect(responseWithEmptyBranch.error).toBeUndefined()
+
+    const responseWithOmittedBranch = await dispatcher.dispatch(
+      makeRequest('github.prForBranch', {
+        repo: 'repo-1',
+        linkedPRNumber: 42
+      })
+    )
+    expect(responseWithOmittedBranch.error).toBeUndefined()
+
+    expect(runtime.getRepoPRForBranch).toHaveBeenNthCalledWith(
+      1,
+      'repo-1',
+      '',
+      42,
+      undefined,
+      undefined,
+      undefined,
+      undefined
+    )
+    expect(runtime.getRepoPRForBranch).toHaveBeenNthCalledWith(
+      2,
+      'repo-1',
+      '',
+      42,
+      undefined,
+      undefined,
+      undefined,
+      undefined
+    )
+  })
 })

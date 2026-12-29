@@ -71,8 +71,14 @@ export function startPullRequestLookup(args: {
         ? findWorktreeById(get(), options.worktreeId)
         : null
       const requestHeadOid = candidateWorktree?.head ?? null
-      const outcome = runtimeRepo
-        ? await callRuntimeRpc<PRRefreshOutcome | PRInfo | null>(
+      const branchName = branch.replace(/^refs\/heads\//, '').trim()
+      const hasPRNumber =
+        typeof linkedPRNumber === 'number' || typeof fallbackPRNumber === 'number'
+      const outcome =
+        !branchName && !hasPRNumber
+          ? ({ kind: 'no-pr', fetchedAt: Date.now() } as const)
+          : runtimeRepo
+            ? await callRuntimeRpc<PRRefreshOutcome | PRInfo | null>(
             runtimeRepo.target,
             'github.prForBranch',
             {

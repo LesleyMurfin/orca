@@ -78,7 +78,7 @@ export const createRefreshSweepActions = (
         }
 
         const branch = wt.branch.replace(/^refs\/heads\//, '')
-        if (shouldRefreshPRs && !wt.isBare && branch) {
+        if (shouldRefreshPRs && !wt.isBare && (branch || wt.linkedPR != null)) {
           const ownerSettings = settingsForGitHubRepoOwner(state.settings, repo)
           const prKey = prCacheKey(
             repo.path,
@@ -197,8 +197,8 @@ export const createRefreshSweepActions = (
       return updates
     })
 
-    // Re-fetch (skip when branch is empty — detached HEAD during rebase)
-    if (!worktree.isBare && branch) {
+    // Re-fetch (skip when branch is empty unless a PR is linked)
+    if (!worktree.isBare && (branch || worktree.linkedPR != null)) {
       const candidate = buildPRRefreshCandidate(get(), worktree)
       if (candidate) {
         if (getPRRefreshRuntimeRepoTarget(get(), candidate)) {

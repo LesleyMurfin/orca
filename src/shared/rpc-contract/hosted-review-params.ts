@@ -4,7 +4,7 @@ import { OptionalGitAdmissionTier } from './git-admission-tier-params'
 
 export const HostedReviewForBranch = z.object({
   repo: requiredString('Missing repo selector'),
-  branch: requiredString('Missing branch'),
+  branch: z.string().nullable().default('').transform((value) => value ?? ''),
   admissionTier: OptionalGitAdmissionTier,
   currentHeadOid: z.string().nullable().optional(),
   // Only the caller's selected worktree; the host caps how many earn the fast tier.
@@ -20,7 +20,7 @@ export const HostedReviewForBranch = z.object({
 export const HostedReviewCreationEligibility = z.object({
   repo: requiredString('Missing repo selector'),
   worktree: z.string().min(1, 'Missing worktree selector').optional(),
-  branch: requiredString('Missing branch'),
+  branch: z.string().nullable().default('').transform((value) => value ?? ''),
   base: z.string().nullable().optional(),
   hasUncommittedChanges: z.boolean().optional(),
   hasUpstream: z.boolean().optional(),
